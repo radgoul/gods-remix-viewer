@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<!--
+@@LICENSE@@-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>God's Remix viewer</title>
+<style>
+:root{--bar:lightskyblue;--ink:#fff;--bg:darkblue}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 monospace;min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;width:100%;max-width:1060px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr) 320px;align-items:start}
+header{grid-column:1/-1;text-align:center}
+header img{width:min(420px,80%);height:auto}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.stage{width:100%;max-width:min(100%,calc(100vh - 150px));margin:0 auto}
+.stage iframe{display:block;width:100%;aspect-ratio:1;border:2px outset #cde;background:#fff}
+.stage.wide{max-width:min(100%,calc((100vh - 150px)*1.333))}
+.stage.wide iframe{aspect-ratio:4/3}
+form,.row{display:flex;gap:8px;flex-wrap:wrap}
+label{display:block}
+input,select,button{font:inherit;min-height:44px;padding:6px 12px;border-radius:0}
+input,select{background:#fff;color:#000;border:2px inset #cde}
+#num{flex:1;min-width:0;width:100px;font-size:22px}
+button{background:#d4e8f7;color:#003;border:2px outset #eef;cursor:pointer}
+button:hover{background:#fff}
+button:active{border-style:inset}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #ff0;outline-offset:2px}
+.row button{flex:1}
+section{margin-bottom:20px}
+h2{font-size:16px;margin:0 0 8px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;margin:0}
+dt{color:#b9d7f5}dd{margin:0}
+.id{font-size:12px;overflow-wrap:anywhere;color:#b9d7f5;margin:8px 0 0}
+.note{font-size:14px;color:#d6e6f7;margin:8px 0 0}
+#msg{min-height:1.45em;margin:8px 0 0;color:#ffd76a}
+progress{width:100%;height:16px}
+.exports{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.exports button{text-align:left}
+.exports small{display:block;font-size:12px}
+details{margin-top:8px}summary{cursor:pointer;min-height:32px}
+details label{margin:8px 0 2px}details select{width:100%}
+footer{background:var(--bar);color:#003;text-align:center;padding:8px 16px;font-size:14px}
+footer a{color:inherit}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);padding:12px}.stage{max-width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header><img src="@@LOGO@@" alt="" width="800" height="228"><h1>God's Remix viewer</h1></header>
+<div>
+  <div class="stage" id="stage"></div>
+</div>
+<div>
+  <section>
+    <form id="go"><label for="num" style="width:100%">Your God's Remix number (1 to 512)</label>
+      <input id="num" inputmode="numeric" autocomplete="off"><button>Show</button></form>
+    <p id="msg" role="status"></p>
+    <div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="rand">Random</button><button id="pause">Pause</button></div>
+  </section>
+  <section>
+    <h2 id="title"></h2>
+    <dl id="traits"></dl>
+    <p class="id" id="tid"></p>
+    <label for="ed" style="margin-top:12px">Version</label>
+    <select id="ed" style="width:100%"><option value="2023">2023, the last one on the site</option><option value="2021">2021, as in the collection pictures</option></select>
+  </section>
+  <section>
+    <h2>Save it</h2>
+    <div class="exports">
+      <button data-x="png">Picture<small>PNG, this moment</small></button>
+      <button data-x="mp4">Video<small>MP4, smooth</small></button>
+      <button data-x="gif">GIF<small>smaller, loops</small></button>
+      <button data-x="html">Living copy<small>HTML, never stops</small></button>
+    </div>
+    <div id="work" hidden><p id="stat" class="note"></p><progress id="bar" max="1" value="0"></progress><button id="stop">Cancel</button></div>
+    <p class="note" id="loop"></p>
+    <details><summary>Options</summary>
+      <label for="shape">Shape</label>
+      <select id="shape"><option value="1">Square</option><option value="0.75">4:3, like the collection pictures</option></select>
+      <label for="size">Picture and video size</label>
+      <select id="size"><option value="800">800 wide, the original size</option><option value="1600">1600 wide, sharper</option></select>
+    </details>
+  </section>
+</div>
+</main>
+<footer>Unofficial viewer running the original art code. <a href="https://viralpubliclicense.org">VIRAL PUBLIC LICENSE | Copyleft (ɔ) All Rights Reversed</a></footer>
+<script>
+'use strict';
+const TOKENS=@@TOKENS@@;
+// The two archived versions of the artist's page. One graphics-card fix is applied to 2021 (abs, see build.mjs); nothing else is changed.
+const ART=@@ART@@;
+const LICENSE=@@LICENSEJS@@;
+const $=id=>document.getElementById(id);
+
+/* The art reads its window shape once, at the start. If the browser has not sized the frame yet, start again when it has. */
+const SIZED=function(){
+  const w=innerWidth,h=innerHeight,same=()=>w&&h&&Math.abs(innerWidth/innerHeight-w/h)<.02;
+  const look=()=>{if(!same()&&innerWidth&&innerHeight)location.reload()};
+  addEventListener('resize',look);if(!w||!h){const k=setInterval(look,20);addEventListener('pagehide',()=>clearInterval(k))}
+  return!!(w&&h);
+};
+/* Runs before the art inside its frame. It only decides WHEN the art draws, never what. */
+const HOOK=function(live,sized){
+  const raf=window.requestAnimationFrame.bind(window),say=(m,x)=>parent.postMessage(m,'*',x||[]);
+  let cb=null,paused=false,shift=0,now=0,last=0;
+  const step=ts=>{now=ts;if(paused||!cb)return;last=ts-shift;const f=cb;cb=null;f(last)};
+  window.requestAnimationFrame=f=>{cb=f;if(live&&!paused)raf(step);return 1};
+  window.addEventListener('error',e=>say({err:String(e.message)}));
+  window.addEventListener('load',()=>{if(sized)say({ready:true,ratio:innerWidth/innerHeight})});
+  const still=t=>{const f=cb;cb=null;f(t)};
+  window.addEventListener('resize',()=>{if(live&&paused&&cb)setTimeout(()=>still(last))});
+  window.addEventListener('message',e=>{const m=e.data;if(e.source!==parent||!m)return;
+    if(m.pause===true&&!paused)paused=true;
+    if(m.pause===false&&paused){paused=false;raf(ts=>{shift=ts-last;step(ts)})}
+    if(m.ask==='time')say({id:m.id,t:last});
+    if(m.ask==='frame'){still(m.t);createImageBitmap(document.getElementById('canvas')).then(b=>say({id:m.id,b},[b]),x=>say({id:m.id,err:String(x)}))}
+  });
+};
+const seed=n=>TOKENS[n-1].replace(/^0+/,''); // the collection's own links dropped leading zeros
+function artPage(ed,live,buf){
+  let a=ART[ed];
+  if(buf&&buf!==800)a=a.replace('width="800" height="800"',`width="${buf}" height="${buf}"`);
+  return `<script>(${HOOK})(${live},(${SIZED})())<\/script>`+a;
+}
+function frame(n,ed,live,buf){
+  const f=document.createElement('iframe'),u=URL.createObjectURL(new Blob([artPage(ed,live,buf)],{type:'text/html'}));
+  f.start=()=>{f.offsetWidth;f.src=u+'#'+seed(n)};f.title=`God's Remix #${n}`;f.kill=()=>{f.remove();URL.revokeObjectURL(u)};return f;
+}
+let uid=0;
+function ask(f,m){return new Promise((ok,no)=>{const id=++uid,h=e=>{if(e.source!==f.contentWindow)return;const d=e.data;
+  if(d.id===id||(d.err&&!d.id)){removeEventListener('message',h);clearTimeout(k);d.err?no(Error(d.err)):ok(d)}},
+  k=setTimeout(()=>{removeEventListener('message',h);no(Error('The artwork did not answer.'))},15000);
+  addEventListener('message',h);f.contentWindow.postMessage({...m,id},'*')})}
+
+/* Traits, read from the seed the same way the art reads them. */
+const pick=(s,a,tbl)=>{const x=parseInt(s.substr(a,4),16)%100;let y=0;for(let i=0;i<tbl.length;i++){y+=tbl[i];if(100-y<x)return i}return 2};
+const T7=[5,8,13,15,17,19,23],COL=['Teal','Mint','Red','Teal','Pink','Yellow','Yellow'];
+function traits(n){const s=seed(n),mv=pick(s,20,[5,10,18,28,39]),pop=pick(s,24,[20,30,50]);
+  return{solid:['Icosahedron','Octahedron','Dodecahedron','Hexahedron','Sphere','Tetrahedron'][pick(s,0,[5,10,16,22,20,27])],
+    color:COL[pick(s,4,T7)],sky:COL[pick(s,16,T7)],move:['Snake','Nucleus','Complex','Ring','Standstill'][mv],
+    count:[[5,8,12],[3,3,2],[1,1,1],[2,3,5],[1,1,1]][mv][pop]}}
+// Length of one clip in ms, and whether its end meets its start exactly.
+function clip(n){const t=traits(n),ball=t.solid==='Sphere',orbit=1000*Math.PI;
+  if(t.move==='Standstill')return ball?{ms:2000,exact:true,still:true}:{ms:8000,exact:true};
+  if(ball&&(t.move==='Ring'||t.move==='Nucleus'))return{ms:orbit,exact:true};
+  if(ball)return{ms:10*orbit,exact:false};
+  return{ms:30000,exact:false}}
+
+let cur=0,live=null,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,busy=false,cancel=false;
+function mount(){
+  if(live)live.kill();
+  live=frame(cur,$('ed').value,true);$('stage').classList.toggle('wide',$('shape').value!=='1');$('stage').append(live);live.start();
+}
+addEventListener('message',e=>{if(!live||e.source!==live.contentWindow)return;
+  if(e.data.err)$('msg').textContent='This browser could not draw the artwork. Try Chrome, Edge, Firefox or Safari with WebGL on.';
+  if(e.data.ready&&paused)setTimeout(()=>live.contentWindow.postMessage({pause:true},'*'),80)});
+function show(n,push=true){
+  if(busy)return;cur=n;$('msg').textContent='';$('num').value=n;const t=traits(n),c=clip(n);
+  $('title').textContent=`God's Remix #${n}`;document.title=`God's Remix #${n}`;
+  $('traits').replaceChildren(...[['Solid',t.solid],['Solid color',t.color],['Sky color',t.sky],['Movement',t.move],['On screen',t.count]].flatMap(([a,b])=>{const x=document.createElement('dt'),y=document.createElement('dd');x.textContent=a;y.textContent=b;return[x,y]}));
+  $('tid').textContent='Token ID 0x'+TOKENS[n-1];
+  $('loop').textContent=c.still?'This piece stands completely still. That is how it was made.':c.exact?'Video and GIF loop perfectly for this piece.':'This piece never repeats exactly, so video and GIF jump a little when they restart. The living copy never does.';
+  if(push)history.replaceState(null,'','#'+n);mount();
+}
+function parse(v){v=v.trim().replace(/^#/,'');if(/^\d{1,4}$/.test(v)){const n=+v;return n>=1&&n<=512?n:0}
+  try{const h=BigInt(v).toString(16).padStart(64,'0');return TOKENS.indexOf(h)+1}catch{return 0}}
+$('go').onsubmit=e=>{e.preventDefault();const n=parse($('num').value);if(n)show(n);else $('msg').textContent='No such piece. Only 512 were made: type a number from 1 to 512.'};
+$('prev').onclick=()=>show((cur+510)%512+1);$('next').onclick=()=>show(cur%512+1);
+$('rand').onclick=()=>show(1+Math.floor(Math.random()*512));
+const label=()=>$('pause').textContent=paused?'Play':'Pause';label();
+$('pause').onclick=()=>{paused=!paused;label();live.contentWindow.postMessage({pause:paused},'*')};
+$('ed').onchange=$('shape').onchange=()=>mount();
+addEventListener('hashchange',()=>{const n=parse(location.hash);if(n&&n!==cur)show(n,false)});
+
+/* Exports: a second, hidden copy of the art is asked for exact moments, one by one. */
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function studio(n,ed,W,H){
+  const f=frame(n,ed,false,W);f.style.cssText=`position:fixed;left:-9999px;top:0;width:${W}px;height:${H}px;border:0;visibility:hidden`;
+  const up=new Promise((ok,no)=>{const h=e=>{if(e.source!==f.contentWindow)return;if(!e.data.err&&!(e.data.ready&&Math.abs(e.data.ratio-W/H)<.02))return;removeEventListener('message',h);e.data.err?no(Error(e.data.err)):ok()};addEventListener('message',h)});
+  document.body.append(f);f.start();await up;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});
+  return{c,g,async at(t){const{b}=await ask(f,{ask:'frame',t});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(b,0,0,W,H);b.close()},end(){f.kill()}};
+}
+const check=()=>{if(cancel)throw Error('cancelled')};
+async function mp4(s,t0,ms,W,H,tick){
+  if(!window.VideoEncoder)throw Error('This browser cannot make videos. Use the GIF or the living copy, or open this page in Chrome or Edge.');
+  const N=Math.round(ms*60/1000),cfg={codec:'avc1.640033',width:W,height:H,bitrate:W>1000?30e6:12e6,framerate:60,avc:{format:'avc'}};
+  if(!(await VideoEncoder.isConfigSupported(cfg)).supported)throw Error('This browser cannot make MP4 videos. Use the GIF or the living copy, or open this page in Chrome or Edge.');
+  const out=[];let conf,bad;
+  const enc=new VideoEncoder({output(k,m){if(m.decoderConfig)conf=m.decoderConfig;const d=new Uint8Array(k.byteLength);k.copyTo(d);out.push({d,key:k.type==='key',ts:k.timestamp})},error:e=>bad=e});
+  enc.configure(cfg);
+  try{for(let i=0;i<N;i++){check();if(bad)throw bad;await s.at(t0+i*ms/N);
+    const v=new VideoFrame(s.c,{timestamp:Math.round(i*ms*1000/N),duration:Math.round(ms*1000/N)});enc.encode(v,{keyFrame:i%120===0});v.close();
+    while(enc.encodeQueueSize>8)await new Promise(r=>setTimeout(r,2));tick((i+1)/N)}
+    await enc.flush();if(bad)throw bad;
+  }finally{if(enc.state!=='closed')enc.close()}
+  if(out.length!==N||out.some((o,i)=>i&&o.ts<=out[i-1].ts))throw Error('The video encoder returned frames out of order.');
+  return mux(out,conf,ms,W,H);
+}
+function mux(fr,conf,ms,W,H){
+  const u32=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255],z=n=>Array(n).fill(0),str=s=>[...s].map(c=>c.charCodeAt(0));
+  const cat=a=>{const r=new Uint8Array(a.reduce((x,y)=>x+y.length,0));let o=0;for(const y of a){r.set(y,o);o+=y.length}return r};
+  const box=(t,...p)=>{const b=cat(p);return cat([u32(b.length+8),str(t),b])},full=(t,f,...p)=>box(t,u32(f),...p);
+  const TS=90000,N=fr.length,at=i=>Math.round(i*ms*TS/1000/N),D=at(N),mat=[1,0,0,0,1,0,0,0,16384].flatMap((v,i)=>u32(i===8?0x40000000:v*65536));
+  const runs=[];for(let i=0;i<N;i++){const d=at(i+1)-at(i),l=runs[runs.length-1];if(l&&l[1]===d)l[0]++;else runs.push([1,d])}
+  const keys=fr.flatMap((f,i)=>f.key?[i+1]:[]),desc=conf.description,avcc=new Uint8Array(desc.buffer?desc.buffer.slice(desc.byteOffset,desc.byteOffset+desc.byteLength):desc);
+  const cs=conf.colorSpace||{},P={bt709:1,smpte170m:6,bt470bg:5},T={bt709:1,smpte170m:6,'iec61966-2-1':13},M={rgb:0,bt709:1,smpte170m:6,bt470bg:5};
+  const colr=box('colr',str('nclx'),u16(P[cs.primaries]||1),u16(T[cs.transfer]||1),u16(M[cs.matrix]??1),[cs.fullRange?128:0]);
+  const moov=off=>box('moov',full('mvhd',0,z(8),u32(TS),u32(D),u32(65536),u16(256),z(10),mat,z(24),u32(2)),
+    box('trak',full('tkhd',3,z(8),u32(1),z(4),u32(D),z(16),mat,u32(W*65536),u32(H*65536)),
+      box('mdia',full('mdhd',0,z(8),u32(TS),u32(D),[0x55,0xc4,0,0]),full('hdlr',0,z(4),str('vide'),z(12),str('video\0')),
+        box('minf',full('vmhd',1,z(8)),box('dinf',full('dref',0,u32(1),full('url ',1))),
+          box('stbl',full('stsd',0,u32(1),box('avc1',z(6),u16(1),z(16),u16(W),u16(H),u32(0x480000),u32(0x480000),z(4),u16(1),z(32),u16(24),[255,255],box('avcC',avcc),colr)),
+            full('stts',0,u32(runs.length),runs.flatMap(r=>[...u32(r[0]),...u32(r[1])])),full('stss',0,u32(keys.length),keys.flatMap(u32)),
+            full('stsc',0,u32(1),u32(1),u32(N),u32(1)),full('stsz',0,u32(0),u32(N),fr.flatMap(f=>u32(f.d.length))),full('stco',0,u32(1),u32(off)))))));
+  const ftyp=box('ftyp',str('isom'),u32(512),str('isomiso2avc1mp41')),head=moov(0).length+ftyp.length+8,data=cat(fr.map(f=>f.d));
+  return new Blob([ftyp,moov(head),u32a(data.length+8),new Uint8Array(str('mdat')),data],{type:'video/mp4'});
+  function u32a(n){return new Uint8Array(u32(n))}
+}
+async function gif(s,t0,ms,W,H,tick){
+  const cs=3,N=Math.max(1,Math.round(ms/(cs*10))),px=()=>new Uint32Array(s.g.getImageData(0,0,W,H).data.buffer);
+  const count=new Map();for(let k=0;k<12;k++){check();await s.at(t0+k*ms/12);const p=px();for(let i=0;i<p.length;i++){const c=p[i]&0xffffff;count.set(c,(count.get(c)||0)+1)}}
+  // Median cut on the real colours, 255 of them; the last slot means "unchanged".
+  let boxes=[[...count].map(([c,n])=>[c&255,c>>8&255,c>>16,n])];
+  const span=b=>{let r=[0,0];for(let k=0;k<3;k++){let a=255,z=0;for(const c of b){if(c[k]<a)a=c[k];if(c[k]>z)z=c[k]}if(z-a>r[0])r=[z-a,k]}return r};
+  let info=boxes.map(span);
+  while(boxes.length<255){let j=-1,best=0;info.forEach((v,i)=>{if(v[0]>best){best=v[0];j=i}});if(j<0)break;
+    const b=boxes[j],k=info[j][1];b.sort((x,y)=>x[k]-y[k]);let tot=0;for(const c of b)tot+=Math.sqrt(c[3]);let h=0,m=0;while(m<b.length-1&&h<tot/2)h+=Math.sqrt(b[m++][3]);m=Math.max(1,m);
+    const x=b.slice(0,m),y=b.slice(m);boxes.splice(j,1,x,y);info.splice(j,1,span(x),span(y))}
+  const pal=boxes.map(b=>{let n=0,r=[0,0,0];for(const c of b){const w=Math.sqrt(c[3]);n+=w;for(let k=0;k<3;k++)r[k]+=c[k]*w}return r.map(v=>Math.round(v/n))});
+  const memo=new Map(),near=c=>{let r=memo.get(c);if(r===undefined){let d=1e9;const R=c&255,G=c>>8&255,B=c>>16;pal.forEach((p,i)=>{const e=(p[0]-R)**2+(p[1]-G)**2+(p[2]-B)**2;if(e<d){d=e;r=i}});memo.set(c,r)}return r};
+  const u=n=>[n&255,n>>8&255],table=new Uint8Array(768);pal.forEach((p,i)=>table.set(p,i*3));
+  const parts=[new Uint8Array([...'GIF89a'].map(c=>c.charCodeAt(0)).concat(u(W),u(H),[0xf7,0,0])),table,new Uint8Array([0x21,0xff,11,...[...'NETSCAPE2.0'].map(c=>c.charCodeAt(0)),3,1,0,0,0])];
+  let old=null;
+  for(let i=0;i<N;i++){check();await s.at(t0+i*ms/N);const p=px(),q=new Uint8Array(p.length);let x0=W,y0=H,x1=-1,y1=-1;
+    for(let j=0;j<p.length;j++){q[j]=near(p[j]&0xffffff);if(!old||q[j]!==old[j]){const x=j%W,y=(j/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(x1<0)x0=y0=x1=y1=0;const w=x1-x0+1,h=y1-y0+1,d=new Uint8Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const j=(y+y0)*W+x+x0;d[y*w+x]=old&&q[j]===old[j]?255:q[j]}
+    parts.push(new Uint8Array([0x21,0xf9,4,old?5:4,...u(cs),255,0,0x2c,...u(x0),...u(y0),...u(w),...u(h),0]),lzw(d));old=q;tick((i+1)/N);
+    if(i%4===0)await new Promise(r=>setTimeout(r))}
+  parts.push(new Uint8Array([0x3b]));return new Blob(parts,{type:'image/gif'});
+}
+/*!
+⠀  ⠀⣠⠶⠾⠟⠃⠀⠀⠀⠀⠀⠀⠈⠙⠳⣆
+    ⣤ ⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀ ⢠ ⣶⣶
+⠘⠁ ⢶⢾⣯⣍⡁⠀⠀⠀⠀  ⢰ ⣨⣿⢸⠄
+⣠⢾ ⣾⣿⣿⣷⠀⠀⠀⠀     ⢠ ⣿⡿⡎
+⠃⢹ ⢿⣿⡟⣹⠀⠀⠀     ⠀⠘ ⣉⣑⠁
+  ⠀⠙ ⣤⠔⠋
+*/
+function lzw(d){
+  let out=new Uint8Array(d.length+1024),o=0,acc=0,bits=0,size=9,next=258,dict=new Map(),cur=d[0];
+  const put=b=>{if(o===out.length){const n=new Uint8Array(o*2);n.set(out);out=n}out[o++]=b};
+  const code=c=>{acc|=c<<bits;bits+=size;while(bits>=8){put(acc&255);acc>>>=8;bits-=8}};
+  code(256);
+  for(let i=1;i<d.length;i++){const k=cur<<8|d[i],h=dict.get(k);if(h!==undefined){cur=h;continue}
+    code(cur);if(next<4096){dict.set(k,next);if(next===1<<size)size++;next++}else{code(256);dict.clear();size=9;next=258}cur=d[i]}
+  code(cur);if(next===1<<size&&size<12)size++;code(257);if(bits)put(acc&255);
+  const r=new Uint8Array(o+Math.ceil(o/255)+2);r[0]=8;let w=1;for(let i=0;i<o;i+=255){const n=Math.min(255,o-i);r[w++]=n;r.set(out.subarray(i,i+n),w);w+=n}r[w++]=0;return r.subarray(0,w);
+}
+function living(n,ed,ratio){
+  const js=v=>JSON.stringify(v).replace(/</g,'\\u003c');
+  return new Blob([`<!DOCTYPE html>
+<!--
+${LICENSE}-->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>God's Remix #${n}</title>
+<style>html,body{margin:0;height:100%;background:#000}body{display:grid;place-items:center}iframe{border:0;background:#fff;width:min(100vw,${100/ratio}vh);aspect-ratio:${1/ratio}}</style>
+<body><script>
+// The original artwork code (${ed} version), started with this token's seed.
+const art=${js(ART[ed])};
+const f=document.createElement('iframe');f.title=document.title;
+document.body.append(f);f.offsetWidth;
+f.src=URL.createObjectURL(new Blob(['<script>('+${SIZED}+')()<\\/script>'+art],{type:'text/html'}))+'#${seed(n)}';
+<\/script></body></html>
+`],{type:'text/html'});
+}
+async function make(kind,n=cur,t0){
+  const ed=$('ed').value,ratio=+$('shape').value,c=clip(n);
+  if(kind==='html')return living(n,ed,ratio);
+  if(t0===undefined)t0=(await ask(live,{ask:'time'})).t;
+  const W=kind==='gif'?480:+$('size').value,H=Math.round(W*ratio),s=await studio(n,ed,W,H);
+  const t=performance.now();let seen=0;
+  const tick=p=>{if(performance.now()-seen<100&&p<1)return;seen=performance.now();$('bar').value=p;const left=(seen-t)/p*(1-p)/1000;$('stat').textContent=`Making your ${kind==='gif'?'GIF':'video'}: ${Math.floor(p*100)}%`+(p>.05&&p<1?`, about ${Math.ceil(left)} s left`:'')};
+  try{
+    if(kind==='png'){await s.at(t0);return await new Promise(r=>s.c.toBlob(r,'image/png'))}
+    if(kind==='mp4')return await mp4(s,t0,c.ms,W,H,tick);
+    return await gif(s,t0,c.exact?c.ms:10000,W,H,tick);
+  }finally{s.end()}
+}
+const controls=()=>document.querySelectorAll('.exports button,#go *,#prev,#next,#rand,select');
+document.querySelector('.exports').onclick=async e=>{const b=e.target.closest('button');if(!b||busy)return;const k=b.dataset.x,n=cur;
+  busy=true;cancel=false;controls().forEach(x=>x.disabled=true);$('msg').textContent='';$('stat').textContent='Starting...';$('bar').value=0;$('work').hidden=k==='png'||k==='html';
+  try{save(await make(k),`gods-remix-${n}.${k}`);$('msg').textContent='Saved. Look in your downloads.'}
+  catch(x){$('msg').textContent=x.message==='cancelled'?'Cancelled.':x.message}
+  finally{busy=false;$('work').hidden=true;controls().forEach(x=>x.disabled=false)}};
+$('stop').onclick=()=>cancel=true;
+
+show(parse(location.hash)||1+Math.floor(Math.random()*512));
+</script>
+</body>
+</html>

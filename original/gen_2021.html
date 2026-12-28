@@ -1,0 +1,672 @@
+<canvas id="canvas" width="800" height="800"/>
+
+<style>
+* {
+   margin: 0;
+   padding: 0;
+}
+body, html {
+   height:100%;
+}
+#canvas {
+   position:absolute;
+   height:100%; width:100%;
+}
+</style>
+
+<script>
+	
+	
+	
+	
+	//const genRanHex = size => [...Array(size)].map(() => Math.floor(Math.random() * 16).toString(16)).join('');
+function sseg(a,b){
+	//return parseInt(genRanHex(64).substr(a+1,b),16);
+	return parseInt(window.location.hash.substr(a+1,b),16);
+}
+
+function get_rarity(a,b,tbl){
+	x = sseg(a,b) % 100;
+	y = Number(0);
+	for(var i in tbl){
+		y += Number(tbl[i]);
+		if((100 - y) < x){
+			return i;
+		}
+	}
+	return 2;
+}
+	tbl5 = [5,10,18,28,39];
+	tbl6 = [5,10,16,22,20,27];
+	tbl7 = [5,8,13,15,17,19,23];
+	tbl3 = [20,30,50];
+	
+	aloc = new Map();
+	cloc = new Map();
+
+	canvas = document.getElementById("canvas");
+	gl = canvas.getContext("webgl");
+	
+	gl.enable(gl.BLEND);
+	gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+	
+function make_vbo(vd){
+	buf = gl.createBuffer();
+	gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+	gl.bufferData(gl.ARRAY_BUFFER, vd, gl.STATIC_DRAW);
+	return buf;
+}
+	p = phi = 1.6180;
+	ip = 1/phi;
+	
+	octahedron_in = [
+	      0, 0, -1,
+      -1, 0, 0,
+      0, 1, 0,
+      1, 0, 0,
+      0, -1, 0,
+      0, 0, 1
+	];
+	octahedron_faces = [
+		0, 1, 2,
+      3, 0, 2,
+      1, 0, 4,
+      2, 1, 5,
+      3, 2, 5,
+      4, 0, 3,
+      5, 1, 4,
+      5, 4, 3  
+	];
+	
+	hexahedron_in = [
+		 1, 1, -1,
+      1, -1, 1,
+      1, -1, -1,
+      1, 1, 1,
+      -1, -1, -1,
+      -1, 1, -1,
+      -1, 1, 1,
+      -1, -1, 1
+	];
+	hexahedron_faces = [
+	      0, 1, 2,
+      1, 0, 3,
+      0, 4, 5,
+      4, 0, 2,
+      6, 0, 5,
+      0, 6, 3,
+      1, 6, 7,
+      6, 1, 3,
+      1, 4, 2,
+      4, 1, 7,
+      6, 4, 7,
+      4, 6, 5      
+	];
+	
+	dodecahedron_in = [
+		-1, 1, -1,
+      -p, 0, ip,
+      -p, 0, -ip,
+      -1, 1, 1,
+      -ip, p, 0,
+      1, 1, 1,
+      ip, p, 0,
+      0, ip, p,
+      -1, -1, 1,
+      0, -ip, p,
+      -1, -1, -1,
+      -ip, -p, 0,
+      0, -ip, -p,
+      0, ip, -p,
+      1, 1, -1,
+      p, 0, -ip,
+      p, 0, ip,
+      1, -1, 1,
+      ip, -p, 0,
+      1, -1, -1
+	];
+	dodecahedron_faces = [
+		1, 0, 2,
+      0, 1, 3,
+      0, 3, 4,
+      4, 5, 6,
+      5, 4, 3,
+      5, 3, 7,
+      8, 3, 1,
+      3, 8, 7,
+      7, 8, 9,
+      8, 10, 11,
+      10, 8, 2,
+      2, 8, 1,
+      0, 10, 2,
+      10, 0, 12,
+      12, 0, 13,
+      0, 14, 13,
+      14, 0, 6,
+      6, 0, 4,
+      15, 5, 16,
+      5, 15, 14,
+      5, 14, 6,
+      9, 5, 7,
+      5, 9, 17,
+      5, 17, 16,
+      18, 8, 11,
+      8, 18, 17,
+      8, 17, 9,
+      19, 10, 12,
+      10, 19, 11,
+      11, 19, 18,
+      13, 19, 12,
+      19, 13, 14,
+      19, 14, 15,
+      19, 17, 18,
+      17, 19, 16,
+      16, 19, 15
+	];
+	
+	icosahedron_in = [
+		-1, 0, -phi,
+      0, phi, -1,
+      1, 0, -phi,
+      0, phi, 1,
+      phi, 1, 0,
+      1, 0, phi,
+      -phi, 1, 0,
+      -phi, -1, 0,
+      -1, 0, phi,
+      0, -phi, 1,
+      phi, -1, 0,
+      0, -phi, -1
+	];
+	icosahedron_faces = [
+	  1, 6, 3,
+      0, 6, 1,
+      3, 4, 1,
+      3, 6, 8,
+      6, 0, 7,
+      2, 0, 1,
+      4, 3, 5,
+      4, 2, 1,
+      7, 8, 6,
+      5, 3, 8,
+      0, 11, 7,
+      11, 0, 2,
+      4, 5, 10,
+      10, 2, 4,
+      8, 7, 9,
+      8, 9, 5,
+      7, 11, 9,
+      11, 2, 10,
+      10, 5, 9,
+      11, 10, 9
+	];
+	tetra_in = [
+		-1, -1, -1,
+		-1, 1, 1,
+		1, -1, 1,
+		1, 1, -1
+	];
+	tetra_faces = [
+	  1, 0, 2,
+      0, 1, 3,
+      3, 1, 2,
+      0, 3, 2
+	];
+	
+	shape_pick_in = [ tetra_in, tetra_in, icosahedron_in, dodecahedron_in, hexahedron_in , octahedron_in];
+	shape_pick_face = [ tetra_faces, tetra_faces, icosahedron_faces, dodecahedron_faces, hexahedron_faces, octahedron_faces ];
+	
+	ss2 = [ 2, 5, 3, 4, 0, 1 ];
+	shape_select = ss2[ get_rarity(0,4,tbl6) ];
+
+	polyh_in = new Float32Array(shape_pick_in[shape_select]);
+	polyh_faces = new Float32Array(shape_pick_face[shape_select]);
+	
+	polyh_raw = new Float32Array(polyh_faces.length * 6);
+	for(var i in polyh_faces){
+		for(var j = 0; j < 3; j++){
+			polyh_raw[(i*6)+j] = polyh_in[(polyh_faces[i]*3)+j];
+		}
+	}
+	
+function gvec(r,i){
+	return [ r[(i*6)], r[(i*6)+1], r[(i*6)+2] ];
+}
+function vsub(a,b){
+	return [ a[0] - b[0], a[1] - b[1], a[2] - b[2] ];
+}
+	num_points = [ 3, 3, 3, 9, 6, 3 ]
+	for(var i in polyh_faces){
+		i = Number(i);
+		if(i % num_points[shape_select] == 0){
+			t0 = gvec(polyh_raw,i);
+			t1 = gvec(polyh_raw,i + 1);
+			t2 = gvec(polyh_raw,i + 2);
+			a = vsub(t0,t1);
+			b = vsub(t0,t2);
+			polyh_raw[(i*6)+3] = (a[1]*b[2]) - (b[1]*a[2]);
+			polyh_raw[(i*6)+4] = -((a[0]*b[2]) - (b[0]*a[2]));
+			polyh_raw[(i*6)+5] = (a[0]*b[1]) - (b[0]*a[1]);
+		}
+		else{
+			ti = i - Math.floor(i % num_points[shape_select]);
+			ti = Number(ti);
+			polyh_raw[(i*6)+3] = polyh_raw[(ti*6)+3];
+			polyh_raw[(i*6)+4] = polyh_raw[(ti*6)+4];
+			polyh_raw[(i*6)+5] = polyh_raw[(ti*6)+5];
+		}
+	}
+	
+	polyh_buf = make_vbo(polyh_raw);
+	
+	quad_buf = make_vbo(new Float32Array([ 
+		1,1,
+		-1,1,
+		-1,-1,
+		1,-1
+	]));
+	
+	gl.bindBuffer(gl.ARRAY_BUFFER,quad_buf);
+	gl.enable(gl.BLEND);
+	gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+
+	colors = [
+		"0.5,1.0,1.0",
+		"0.5,1.0,0.5",
+		"1.0,0.5,0.5",
+		"0.5,1.0,1.0",
+		"1.0,0.5,1.0",
+		"1.0,1.0,0.5",
+		"1.0,1.0,0.5",
+		"1.0,0.5,1.0",
+	];
+
+	color_select = get_rarity(4,4,tbl7); //sseg(4,4) % colors.length;
+
+	solid_p = make_shader(
+		"attribute vec3 a; attribute vec3 c; varying vec3 d; varying vec3 p; uniform mat4 b;" +
+		"void main(){" + 
+			"highp vec4 k = b * vec4(c,1.0);" + 
+			"d = normalize(vec3(k.x,k.y,k.z));" +
+			"k = b * vec4(a, 1.0);" +
+			"p = normalize(vec3(k.x,k.y,k.z));" +
+			"gl_Position = b * vec4(a, 1.0);" + 
+		"}",
+		"varying highp vec3 d;  varying highp vec3 p; " +
+		"void main(){" +
+			"highp vec3 V = p * -1.0;" +
+			"highp vec3 L = normalize(vec3(-0.5, -1.0, 3.0 ));" +
+			"highp vec3 N = normalize(d);" +
+			"highp vec3 R = normalize((2.0 * dot(L,N) * N) - L);" +
+			"highp float dd = 1.0 * dot(L,N);" +
+			"highp float s = pow(dot(R,V),16.0);" +
+			//"highp float a = 0.5;" +
+			"highp vec4 dark = vec4( vec3(" + colors[color_select] + ") * 0.5, 1.0);" +
+			//"gl_FragColor = vec4((dd + a) * s,dd + a,dd + a,1.0);" +
+			"gl_FragColor =  mix(mix(dark,vec4(vec3(" + colors[color_select] + "),1.0),dd),vec4(1.0,1.0,1.0,1.0),s);" +
+		"}"
+	);
+	gl.useProgram(solid_p);
+	aloc.set(solid_p,gl.getAttribLocation(solid_p,"a"));
+	cloc.set(solid_p,gl.getUniformLocation(solid_p,"b"));
+	dloc = gl.getAttribLocation(solid_p,"c");
+	// //
+function mm(m1,m2){
+	mr = new Float32Array(16);
+	for(i=0;i<16;i+=4){
+		for(j=0;j<4;j++){
+			for(k=0;k<4;k++){
+				mr[i+j] += m1[i+k] * m2[j+(k*4)];
+			}
+		}
+	}
+	return mr;
+}
+
+function mt(x,y,z){
+	s = new Float32Array(16);
+	s[12] = x;
+	s[13] = y;
+	s[14] = z;
+	s[0] = s[5] = s[10] = s[15] = 1;
+	return s;
+}
+
+function ms(x,y,z){
+	s = new Float32Array(16);
+	s[0] = x;
+	s[5] = y;
+	s[10] = z;
+	s[15] = 1;
+	return s;
+}
+
+function mrx(d){
+	s = new Float32Array(16);
+	s[0] = 1;
+	s[5] = Math.cos(d); s[6] = -Math.sin(d);
+	s[9] = Math.sin(d); s[10] = Math.cos(d);
+	s[15] = 1;
+	return s;
+}
+
+function mry(d){
+	s = new Float32Array(16);
+	s[0] = Math.cos(d); s[2] = Math.sin(d);
+	s[5] = 1; 
+	s[8] = -Math.sin(d); s[10] = Math.cos(d);
+	s[15] = 1;
+	return s;
+}
+
+function mrz(d){
+	s = new Float32Array(16);
+	s[0] = Math.cos(d); s[2] = Math.sin(d);
+	s[5] =  Math.sin(d); s[6] = -Math.sin(d); 
+	s[10] = 1;
+	s[15] = 1;
+	return s;
+}
+
+function make_shader(vss,fss){
+	vs = gl.createShader(gl.VERTEX_SHADER);
+	gl.shaderSource(vs,vss);
+	gl.compileShader(vs);
+	fs = gl.createShader(gl.FRAGMENT_SHADER);
+	gl.shaderSource(fs,fss);
+	gl.compileShader(fs);
+	p = gl.createProgram();
+	gl.attachShader(p,vs);
+	gl.attachShader(p,fs);
+	gl.linkProgram(p);
+	return p;
+}
+
+	//projection 90 deg 1:1 aspect
+	proj = ms(1,1,1);
+	proj[0] = 1.0 / (window.innerWidth / window.innerHeight) ;
+	proj[10] = proj[11] = -1;
+	proj[15] = 0;
+	proj[14] = -0.2;
+	
+	//sky
+	sky_color_select = get_rarity(16,4,tbl7);// sseg(16,4) % colors.length;
+	sp = make_shader(
+		"attribute vec2 a; varying vec2 b;" +
+		"void main(){" + 
+		"b = a;" + 
+		"gl_Position = vec4(a, 0.0, 1.0);" + 
+		"}",
+		"varying highp vec2 b; uniform sampler2D d;" +
+		"void main(){" +
+		"highp float c = mix(0.4,0.8,-b.y);" +
+		"highp vec4 t = texture2D(d,vec2((b.x+1.0)/2.0,0));" +
+		"if(b.y < t.x - 0.25){" + //
+		"highp float m = mix(0.2,0.8,t.x-b.y);"+
+		"gl_FragColor = vec4(m, m, m, 1.0); return; }" +
+		"gl_FragColor = vec4(" + 
+			"mix(vec3( 0.9,0.9,0.9 ),"+
+			"vec3( " + colors[sky_color_select] + " ) * 0.8,b.y), 1.0);" +
+		"}"
+	);
+	gl.useProgram(sp);
+	aloc.set(sp,gl.getAttribLocation(sp,"a"));
+	gl.uniform1i(gl.getUniformLocation(sp,"d"),0);
+	gl.activeTexture(gl.TEXTURE0);
+	smr = gl.createTexture();
+	gl.bindTexture(gl.TEXTURE_2D,smr);
+	
+	random_place = 2;
+	
+function mulberry32(a) {
+    return function() {
+      var t = a += 0x6D2B79F5;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+}
+
+	rand = mulberry32(sseg(8,4));
+
+function noise(w,n){
+	a = new Uint8Array(w);
+	b = new Float32Array(n+1);
+	for(const i in b){
+		b[i] = rand();
+	}
+	for(var i=0;i<w;i++){
+		p = (w/n);
+		x = ((i%p)/p);
+		x = x * x * (3 - 2 * x);
+		a[i] = (b[Math.floor(i/p)] + (x * (b[Math.floor(i/p)+1] - b[Math.floor(i/p)]))) * 255;
+	}
+	return a;
+}	
+
+function octave_noise(w,o){
+	
+	var a = new Uint8Array(w);
+	for(var i=0;i<o;i++){
+		var n = Math.pow(2,(i+1));
+		var x = noise(w,n);
+		for(const i in a){
+			a[i] += x[i] * (1/n);
+		}
+	}
+	return a;
+}
+
+	noise_w = 128;
+	noise_data = octave_noise(noise_w,6);
+	for(i in noise_data){
+		if(noise_data[i] > 96){ noise_data[i] -= 96; }
+		else{ noise_data[i] = 0; }
+	}
+	
+	gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,noise_w,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE, noise_data);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+	
+	//floor
+	cp = make_shader(
+		"attribute vec2 a; varying vec2 b; uniform vec2 xx; uniform mat4 c;" +
+		"void main(){" + 
+		"b = a + xx;" + 
+		"gl_Position = c * vec4(a.x, 0.0, -a.y, 1.0);" + 
+		"}",
+		"varying highp vec2 b;" +
+		"void main(){" +
+		"highp float c = 0.1;" +
+		"if(mod(b.x,0.2) < 0.1 ^^ mod(b.y,0.2) < 0.1){ c = 0.9; }" +
+		"c *= mix(1.0,0.8,b.y);" +
+		"gl_FragColor = vec4(c,c,c,1.0);" + 
+		"}"
+	);
+	gl.useProgram(cp);
+	aloc.set(cp,gl.getAttribLocation(cp,"a"));
+	cloc.set(cp,gl.getUniformLocation(cp,"c"));
+	gl.uniformMatrix4fv(cloc.get(cp),false,mm(mm(ms(4,1,1),mt(0,-0.6,-1.5)),proj));
+	
+
+	bpvt = 
+		"attribute vec2 a; varying vec2 b; uniform mat4 c;" +
+		"void main(){" + 
+		"b = a;" + 
+		"gl_Position = c * vec4(a, 0.0, 1.0);" + 
+		"}";
+	bp = make_shader(
+		bpvt,
+		"varying highp vec2 b;" +
+		"void main(){" +
+		"if(distance(vec2(0.5,0.5), b) > 0.5){discard;}" +
+		"highp vec2 c = (b - 0.5) * 2.0;" +
+		"highp vec3 V = vec3(c,sqrt(1.0-(c.x*c.x)-(c.y*c.y))) * -1.0;" +
+		"highp vec3 L = normalize(vec3(-1.0, 1.0, 3.0 ));" +
+		"highp vec3 N = normalize(V * -1.0);" +
+		"highp vec3 R = normalize((2.0 * dot(L,N) * N) - L);" +
+		"highp float d = 0.6 * dot(L,N);" +
+		"highp float s = pow(dot(R,V),16.0);" +
+		"highp float a = 0.4;" +
+		"highp vec4 dark = vec4( vec3(" + colors[color_select] + ") * a, 1.0);" +
+			//"gl_FragColor = vec4((dd + a) * s,dd + a,dd + a,1.0);" +
+			"gl_FragColor =  mix(mix(dark,vec4(vec3(" + colors[color_select] + "),1.0),d),vec4(1.0,1.0,1.0,1.0),s);" +
+
+		"}"
+	);
+	gl.useProgram(bp);
+	aloc.set(bp,gl.getAttribLocation(bp,"a"));
+	cloc.set(bp,gl.getUniformLocation(bp,"c"));
+
+	//shadow
+	bsp = make_shader(
+		bpvt,
+		"varying highp vec2 b;" +
+		"void main(){" +
+		"if(distance(vec2(0.5,0.5), b) > 0.5){discard;}" +
+		"gl_FragColor = vec4(0.2,0.2,0.2,0.8);" +
+		"}"
+	);
+	gl.useProgram(bsp);
+	aloc.set(bsp,gl.getAttribLocation(bsp,"a"));
+	cloc.set(bsp,gl.getUniformLocation(bsp,"c"));
+	
+	
+function dq(a,p){
+	x = a.get(p);
+	gl.useProgram(p);
+	gl.vertexAttribPointer(x,2,gl.FLOAT, false, 0, 0);
+	gl.enableVertexAttribArray(x);
+	gl.drawArrays(gl.TRIANGLE_FAN,0,4);
+}	
+	
+function disable_all_attrib_arrays(){
+	for(var i=0;i<16;i++){
+			gl.disableVertexAttribArray(i);
+	}
+}
+
+	bx = 0; by = 0; bz = -6;
+	orbit_pattern = Number(get_rarity(20,4,tbl5));
+	population = Number(get_rarity(24,4,tbl3)); // sseg(24,4) % 3;
+	ring_phi = sseg(28,4) % Math.PI;
+	
+	pop_table = [
+		[ 5, 8, 12 ],
+		[ 3, 3, 2 ],
+		[ 1, 1, 1 ],
+		[ 2, 3, 5 ],
+		[ 1, 1, 1 ],
+		
+	];
+	const n = pop_table[orbit_pattern][population]; 
+function draw(t){
+	
+	gl.clear(gl.DEPTH_BUFFER_BIT);
+	
+	gl.disable(gl.DEPTH_TEST);
+	
+	gl.bindBuffer(gl.ARRAY_BUFFER,quad_buf);
+	
+	dq(aloc,sp);
+	
+	//gl.useProgram(cp);
+	//gl.getUniformLocation(cp,"xx")
+	//gl.uniform2f(
+	dq(aloc,cp);
+	
+	gl.enable(gl.DEPTH_TEST);
+	
+	
+	const s = 0.002;
+	for(let i = 0; i < n; i++){
+		switch(orbit_pattern){
+			case 1: //nucleus
+				theta = ((t * s) % (2*Math.PI));
+				phi = i * ((Math.PI) / n); 
+				r = 3;
+				bx = r * Math.sin(theta) * Math.cos(phi);
+				by = r * Math.sin(theta) * Math.sin(phi);
+				bz = -6 + (r * Math.cos(theta));
+				
+				t += ((2*Math.PI)/n) * (1/s);
+				break;
+			case 4: //nothing
+				bx = 0;
+				by = 0;
+				bz = -6;
+				break;
+			case 3: //ring
+				theta = ((t * s) % (2*Math.PI));
+				phi = ring_phi;
+				r = 3;
+				bx = r * Math.sin(theta) * Math.cos(phi);
+				by = r * Math.sin(theta) * Math.sin(phi);
+				bz = -6 + (r * Math.cos(theta));
+				
+				t += ((2*Math.PI)/n) * (1/s);
+				break;
+			case 2: //complex
+				theta = ((t * s) % (2*Math.PI));
+				phi = Math.cos(t * 0.1 * s);
+				r = 3 +  Math.sin(t * 0.001 * s);
+				bx = r * Math.sin(theta) * Math.cos(phi);
+				by = r * Math.sin(theta) * Math.sin(phi);
+				bz = -6 + (r * Math.cos(theta));
+				break;
+			case 0: //snake
+				theta = ((t * s) % (2*Math.PI));
+				phi = Math.cos(t * 0.1 * s);
+				r = 3 +  Math.sin(t * 0.001 * s);
+				bx = r * Math.sin(theta) * Math.cos(phi);
+				by = r * Math.sin(theta) * Math.sin(phi);
+				bz = -6 + (r * Math.cos(theta));
+				t += 200;
+				break;
+				
+		}
+
+		if(shape_select){
+			gl.disable(gl.BLEND);
+			gl.enable(gl.DEPTH_TEST);
+			gl.useProgram(solid_p);
+			gl.bindBuffer(gl.ARRAY_BUFFER,polyh_buf);
+			alsp = aloc.get(solid_p);
+			gl.uniformMatrix4fv(cloc.get(solid_p),false,
+				mm(
+					mm(
+						mm(
+							ms(0.5,0.5,0.5),
+							mm(
+								mrx(t*0.001*(Math.PI/4)),
+								mry(t*0.001*(Math.PI/4))
+							),
+						),
+						mt(bx,by,bz)),
+					proj)
+			);
+				gl.vertexAttribPointer(alsp,3,gl.FLOAT, false, 24, 0);
+			gl.enableVertexAttribArray(alsp);
+			gl.vertexAttribPointer(dloc,3,gl.FLOAT, false, 24, 12);
+			gl.enableVertexAttribArray(dloc);
+			gl.drawArrays(gl.TRIANGLES,0,polyh_faces.length);
+			gl.enable(gl.BLEND);
+		}
+		else{
+			gl.useProgram(bp);	
+			gl.uniformMatrix4fv(cloc.get(bp),false,mm(mm(ms(1,1,1),mt(bx-0.5,by-0.5,bz)),proj));
+			dq(aloc,bp);	
+			gl.bindBuffer(gl.ARRAY_BUFFER,quad_buf);
+			gl.useProgram(bsp);	
+			gl.uniformMatrix4fv(cloc.get(bsp),false,mm(mm(ms(1,0.2,1),mt(bx-0.5,-3.5,bz)),proj));	
+			dq(aloc,bsp);	
+				
+		}
+	}
+	
+	requestAnimationFrame(draw);
+}
+	requestAnimationFrame(draw);	
+	
+</script>
