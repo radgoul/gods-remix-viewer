@@ -43,6 +43,11 @@ progress{width:100%;height:16px}
 .exports small{display:block;font-size:12px}
 details{margin-top:8px}summary{cursor:pointer;min-height:32px}
 details label{margin:8px 0 2px}details select{width:100%}
+article{grid-column:1/-1;max-width:760px;width:100%;margin:12px auto 0;border-top:2px solid #6b8fd6;padding-top:20px}
+article pre{font:min(13px,1.95vw)/1.08 monospace;overflow:hidden;margin:0 0 24px;text-align:left;width:max-content;max-width:100%;margin-inline:auto}
+article h2{font-size:22px}article h3{font-size:17px;margin:24px 0 6px;color:#ffe98a}
+article p,article ul{margin:0 0 10px}article ul{padding-left:22px}article li{margin:4px 0}
+article a{color:#bfe3ff;overflow-wrap:anywhere}article .src{font-size:13px}
 footer{background:var(--bar);color:#003;text-align:center;padding:8px 16px;font-size:14px}
 footer a{color:inherit}
 @media(max-width:800px){main{grid-template-columns:minmax(0,1fr);padding:12px}.stage{max-width:100%}}
@@ -65,8 +70,11 @@ footer a{color:inherit}
     <h2 id="title"></h2>
     <dl id="traits"></dl>
     <p class="id" id="tid"></p>
-    <label for="ed" style="margin-top:12px">Version</label>
+    <label for="fin" style="margin-top:12px">Finish</label>
+    <select id="fin" style="width:100%"><option value="original">Original, untouched</option><option value="polished">Polished, same art but sharper</option></select>
+    <label for="ed" style="margin-top:8px">Version</label>
     <select id="ed" style="width:100%"><option value="2023">2023, the last one on the site</option><option value="2021">2021, as in the collection pictures</option></select>
+    <p class="note" id="quirk" hidden>The untouched 2021 code goes wrong on many graphics cards: white shapes or missing balls. Polished repairs that.</p>
   </section>
   <section>
     <h2>Save it</h2>
@@ -75,6 +83,7 @@ footer a{color:inherit}
       <button data-x="mp4">Video<small>MP4, smooth</small></button>
       <button data-x="gif">GIF<small>smaller, loops</small></button>
       <button data-x="html">Living copy<small>HTML, never stops</small></button>
+      <button data-x="txt" style="grid-column:1/-1">ASCII art<small>plain text, this moment</small></button>
     </div>
     <div id="work" hidden><p id="stat" class="note"></p><progress id="bar" max="1" value="0"></progress><button id="stop">Cancel</button></div>
     <p class="note" id="loop"></p>
@@ -82,16 +91,20 @@ footer a{color:inherit}
       <label for="shape">Shape</label>
       <select id="shape"><option value="1">Square</option><option value="0.75">4:3, like the collection pictures</option></select>
       <label for="size">Picture and video size</label>
-      <select id="size"><option value="800">800 wide, the original size</option><option value="1600">1600 wide, sharper</option></select>
+      <select id="size"><option value="800">800 wide</option><option value="1600">1600 wide</option></select>
     </details>
   </section>
 </div>
+<article id="about">
+<pre aria-label="ASCII art of God's Remix number 6, a snake of twelve shapes">@@ASCII@@</pre>
+@@ABOUT@@
+</article>
 </main>
 <footer>Unofficial viewer running the original art code. <a href="https://viralpubliclicense.org">VIRAL PUBLIC LICENSE | Copyleft (ɔ) All Rights Reversed</a></footer>
 <script>
 'use strict';
 const TOKENS=@@TOKENS@@;
-// The two archived versions of the artist's page. One graphics-card fix is applied to 2021 (abs, see build.mjs); nothing else is changed.
+// The two archived versions of the artist's page, byte for byte.
 const ART=@@ART@@;
 const LICENSE=@@LICENSEJS@@;
 const $=id=>document.getElementById(id);
@@ -121,13 +134,20 @@ const HOOK=function(live,sized){
   });
 };
 const seed=n=>TOKENS[n-1].replace(/^0+/,''); // the collection's own links dropped leading zeros
-function artPage(ed,live,buf){
-  let a=ART[ed];
-  if(buf&&buf!==800)a=a.replace('width="800" height="800"',`width="${buf}" height="${buf}"`);
-  return `<script>(${HOOK})(${live},(${SIZED})())<\/script>`+a;
+/* Polished: technical repairs only. Shapes, colours and movement stay the artist's.
+   1. The 2021 shine raises a negative number to the 16th power. The right answer is positive, as the genuine pictures show,
+      but many graphics cards return garbage. abs() gives all of them the right answer.
+   2. The picture is drawn with more dots and shown smaller, so edges are smooth and big screens stay sharp. */
+const swap=(a,x,y,n)=>{if(a.split(x).length!==n+1)throw Error('unexpected art code');return a.replaceAll(x,y)};
+function code(ed,fin,buf){
+  let a=ART[ed];if(fin!=='polished')return a;
+  if(ed==='2021')return swap(swap(a,'pow(dot(R,V),16.0)','pow(abs(dot(R,V)),16.0)',2),'width="800" height="800"',`width="${buf||1600}" height="${buf||1600}"`,1);
+  const k=buf?`(${buf}/window.innerWidth)`:'Math.max(1,Math.min(2*devicePixelRatio,2400/window.innerWidth))';
+  return swap(swap(a,'canvas.width = window.innerWidth;',`canvas.width = Math.round(window.innerWidth*${k});`,1),'canvas.height = window.innerHeight;',`canvas.height = Math.round(window.innerHeight*${k});`,1);
 }
-function frame(n,ed,live,buf){
-  const f=document.createElement('iframe'),u=URL.createObjectURL(new Blob([artPage(ed,live,buf)],{type:'text/html'}));
+const artPage=(ed,fin,live,buf)=>`<script>(${HOOK})(${live},(${SIZED})())<\/script>`+code(ed,fin,buf);
+function frame(n,ed,fin,live,buf){
+  const f=document.createElement('iframe'),u=URL.createObjectURL(new Blob([artPage(ed,fin,live,buf)],{type:'text/html'}));
   f.start=()=>{f.offsetWidth;f.src=u+'#'+seed(n)};f.title=`God's Remix #${n}`;f.kill=()=>{f.remove();URL.revokeObjectURL(u)};return f;
 }
 let uid=0;
@@ -144,27 +164,31 @@ function traits(n){const s=seed(n),mv=pick(s,20,[5,10,18,28,39]),pop=pick(s,24,[
     color:COL[pick(s,4,T7)],sky:COL[pick(s,16,T7)],move:['Snake','Nucleus','Complex','Ring','Standstill'][mv],
     count:[[5,8,12],[3,3,2],[1,1,1],[2,3,5],[1,1,1]][mv][pop]}}
 // Length of one clip in ms, and whether its end meets its start exactly.
-function clip(n){const t=traits(n),ball=t.solid==='Sphere',orbit=1000*Math.PI;
+function clip(n,long){const t=traits(n),ball=t.solid==='Sphere',orbit=1000*Math.PI;
   if(t.move==='Standstill')return ball?{ms:2000,exact:true,still:true}:{ms:8000,exact:true};
   if(ball&&(t.move==='Ring'||t.move==='Nucleus'))return{ms:orbit,exact:true};
   if(ball)return{ms:10*orbit,exact:false};
+  // 28 rounds and 11 spins end within 0.04 s of each other, so nobody sees the join.
+  if(long&&(t.move==='Ring'||t.move==='Nucleus'))return{ms:87982,exact:false,near:true};
   return{ms:30000,exact:false}}
 
 let cur=0,live=null,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,busy=false,cancel=false;
 function mount(){
   if(live)live.kill();
-  live=frame(cur,$('ed').value,true);$('stage').classList.toggle('wide',$('shape').value!=='1');$('stage').append(live);live.start();
+  live=frame(cur,$('ed').value,$('fin').value,true);$('quirk').hidden=$('ed').value!=='2021'||$('fin').value!=='original';note();$('stage').classList.toggle('wide',$('shape').value!=='1');$('stage').append(live);live.start();
 }
 addEventListener('message',e=>{if(!live||e.source!==live.contentWindow)return;
   if(e.data.err)$('msg').textContent='This browser could not draw the artwork. Try Chrome, Edge, Firefox or Safari with WebGL on.';
   if(e.data.ready&&paused)setTimeout(()=>live.contentWindow.postMessage({pause:true},'*'),80)});
 function show(n,push=true){
-  if(busy)return;cur=n;$('msg').textContent='';$('num').value=n;const t=traits(n),c=clip(n);
+  if(busy)return;cur=n;$('msg').textContent='';$('num').value=n;const t=traits(n);
   $('title').textContent=`God's Remix #${n}`;document.title=`God's Remix #${n}`;
   $('traits').replaceChildren(...[['Solid',t.solid],['Solid color',t.color],['Sky color',t.sky],['Movement',t.move],['On screen',t.count]].flatMap(([a,b])=>{const x=document.createElement('dt'),y=document.createElement('dd');x.textContent=a;y.textContent=b;return[x,y]}));
   $('tid').textContent='Token ID 0x'+TOKENS[n-1];
-  $('loop').textContent=c.still?'This piece stands completely still. That is how it was made.':c.exact?'Video and GIF loop perfectly for this piece.':'This piece never repeats exactly, so video and GIF jump a little when they restart. The living copy never does.';
   if(push)history.replaceState(null,'','#'+n);mount();
+}
+function note(){const c=clip(cur,$('fin').value==='polished');
+  $('loop').textContent=c.still?'This piece stands completely still. That is how it was made.':c.exact?'Video and GIF loop perfectly for this piece.':c.near?'The video runs 88 seconds, where this piece almost exactly meets its start. The GIF is a short cut.':'This piece never repeats exactly, so video and GIF jump a little when they restart. The living copy never does.';
 }
 function parse(v){v=v.trim().replace(/^#/,'');if(/^\d{1,4}$/.test(v)){const n=+v;return n>=1&&n<=512?n:0}
   try{const h=BigInt(v).toString(16).padStart(64,'0');return TOKENS.indexOf(h)+1}catch{return 0}}
@@ -173,16 +197,16 @@ $('prev').onclick=()=>show((cur+510)%512+1);$('next').onclick=()=>show(cur%512+1
 $('rand').onclick=()=>show(1+Math.floor(Math.random()*512));
 const label=()=>$('pause').textContent=paused?'Play':'Pause';label();
 $('pause').onclick=()=>{paused=!paused;label();live.contentWindow.postMessage({pause:paused},'*')};
-$('ed').onchange=$('shape').onchange=()=>mount();
+$('fin').onchange=$('ed').onchange=$('shape').onchange=()=>mount();
 addEventListener('hashchange',()=>{const n=parse(location.hash);if(n&&n!==cur)show(n,false)});
 
 /* Exports: a second, hidden copy of the art is asked for exact moments, one by one. */
 function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
-async function studio(n,ed,W,H){
-  const f=frame(n,ed,false,W);f.style.cssText=`position:fixed;left:-9999px;top:0;width:${W}px;height:${H}px;border:0;visibility:hidden`;
+async function studio(n,ed,W,H,fin='original'){
+  const f=frame(n,ed,fin,false,2*W);f.style.cssText=`position:fixed;left:-9999px;top:0;width:${W}px;height:${H}px;border:0;visibility:hidden`;
   const up=new Promise((ok,no)=>{const h=e=>{if(e.source!==f.contentWindow)return;if(!e.data.err&&!(e.data.ready&&Math.abs(e.data.ratio-W/H)<.02))return;removeEventListener('message',h);e.data.err?no(Error(e.data.err)):ok()};addEventListener('message',h)});
   document.body.append(f);f.start();await up;
-  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';
   return{c,g,async at(t){const{b}=await ask(f,{ask:'frame',t});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(b,0,0,W,H);b.close()},end(){f.kill()}};
 }
 const check=()=>{if(cancel)throw Error('cancelled')};
@@ -262,7 +286,23 @@ function lzw(d){
   code(cur);if(next===1<<size&&size<12)size++;code(257);if(bits)put(acc&255);
   const r=new Uint8Array(o+Math.ceil(o/255)+2);r[0]=8;let w=1;for(let i=0;i<o;i+=255){const n=Math.min(255,o-i);r[w++]=n;r.set(out.subarray(i,i+n),w);w+=n}r[w++]=0;return r.subarray(0,w);
 }
-function living(n,ed,ratio){
+/* ASCII art: sky, mountains, floor and solids each get their own characters, so the scene stays readable. */
+function ascii(p,W,H,cols=78){
+  const rows=Math.round(cols*H/W/2),cw=W/cols,ch=H/rows,hor=.6*H,at=(x,y)=>{const j=(y*W+x)*4;return[p[j],p[j+1],p[j+2]]},grey=c=>Math.max(...c)-Math.min(...c)<5;
+  const sky=[];for(let y=0;y<H;y++){const n=new Map();for(let x=0;x<W;x+=3){const c=at(x,y),k=c.join();if(!grey(c))n.set(k,(n.get(k)||0)+1)}let b=0;for(const[k,v]of n)if(v>b){b=v;sky[y]=k.split(',').map(Number)}}
+  const ramp='-=+*oO8%@',out=[];
+  for(let r=0;r<rows;r++){let line='';for(let c=0;c<cols;c++){let S=0,lum=0,R=0,sh=0,F=0,n=0;const by=(r+.5)*ch;
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){const x=Math.min(W-1,(c+(i+.5)/4)*cw|0),y=Math.min(H-1,(r+(j+.5)/4)*ch|0),q=at(x,y),s=sky[y];n++;const l=(q[0]*.3+q[1]*.59+q[2]*.11)/255;
+      const solid=grey(q)?(y<hor&&l>.93):y>.625*H||!s||Math.max(...q.map((v,k)=>Math.abs(v-s[k])))>14;
+      if(solid){S++;lum+=l}else if(grey(q)&&y<.62*H&&l<.83){R++;sh+=l}else if(y>=.62*H)F+=l}
+    if(S>=n*.4)line+=ramp[Math.max(0,Math.min(8,Math.round((lum/S-.3)/.65*8)))];
+    else if(R>=n*.5)line+=sh/R>.42?'i':sh/R>.36?';':':';
+    else if(by>.62*H)line+=F/n>.62?'#':F/n>.38?'=':' ';
+    else line+=r<8&&(c+(r%2)*[3,3,6,6][r>>1])%[6,6,12,12][r>>1]===0?'.':' '}
+    out.push(line.trimEnd())}
+  return out.join('\n');
+}
+function living(n,ed,ratio,fin){
   const js=v=>JSON.stringify(v).replace(/</g,'\\u003c');
   return new Blob([`<!DOCTYPE html>
 <!--
@@ -270,8 +310,8 @@ ${LICENSE}-->
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>God's Remix #${n}</title>
 <style>html,body{margin:0;height:100%;background:#000}body{display:grid;place-items:center}iframe{border:0;background:#fff;width:min(100vw,${100/ratio}vh);aspect-ratio:${1/ratio}}</style>
 <body><script>
-// The original artwork code (${ed} version), started with this token's seed.
-const art=${js(ART[ed])};
+// ${fin==='polished'?'Polished: the original artwork code with technical repairs only':'The original artwork code, untouched'} (${ed} version), started with this token's seed.
+const art=${js(code(ed,fin))};
 const f=document.createElement('iframe');f.title=document.title;
 document.body.append(f);f.offsetWidth;
 f.src=URL.createObjectURL(new Blob(['<script>('+${SIZED}+')()<\\/script>'+art],{type:'text/html'}))+'#${seed(n)}';
@@ -279,13 +319,14 @@ f.src=URL.createObjectURL(new Blob(['<script>('+${SIZED}+')()<\\/script>'+art],{
 `],{type:'text/html'});
 }
 async function make(kind,n=cur,t0){
-  const ed=$('ed').value,ratio=+$('shape').value,c=clip(n);
-  if(kind==='html')return living(n,ed,ratio);
+  const ed=$('ed').value,fin=$('fin').value,ratio=+$('shape').value,c=clip(n,fin==='polished');
+  if(kind==='html')return living(n,ed,ratio,fin);
   if(t0===undefined)t0=(await ask(live,{ask:'time'})).t;
-  const W=kind==='gif'?480:+$('size').value,H=Math.round(W*ratio),s=await studio(n,ed,W,H);
+  const W=kind==='gif'?480:kind==='txt'?800:+$('size').value,H=Math.round(W*ratio),s=await studio(n,ed,W,H,fin);
   const t=performance.now();let seen=0;
   const tick=p=>{if(performance.now()-seen<100&&p<1)return;seen=performance.now();$('bar').value=p;const left=(seen-t)/p*(1-p)/1000;$('stat').textContent=`Making your ${kind==='gif'?'GIF':'video'}: ${Math.floor(p*100)}%`+(p>.05&&p<1?`, about ${Math.ceil(left)} s left`:'')};
   try{
+    if(kind==='txt'){await s.at(t0);return new Blob([`God's Remix #${n}\n\n${ascii(s.g.getImageData(0,0,W,H).data,W,H)}\n`],{type:'text/plain;charset=utf-8'})}
     if(kind==='png'){await s.at(t0);return await new Promise(r=>s.c.toBlob(r,'image/png'))}
     if(kind==='mp4')return await mp4(s,t0,c.ms,W,H,tick);
     return await gif(s,t0,c.exact?c.ms:10000,W,H,tick);
@@ -293,8 +334,8 @@ async function make(kind,n=cur,t0){
 }
 const controls=()=>document.querySelectorAll('.exports button,#go *,#prev,#next,#rand,select');
 document.querySelector('.exports').onclick=async e=>{const b=e.target.closest('button');if(!b||busy)return;const k=b.dataset.x,n=cur;
-  busy=true;cancel=false;controls().forEach(x=>x.disabled=true);$('msg').textContent='';$('stat').textContent='Starting...';$('bar').value=0;$('work').hidden=k==='png'||k==='html';
-  try{save(await make(k),`gods-remix-${n}.${k}`);$('msg').textContent='Saved. Look in your downloads.'}
+  busy=true;cancel=false;controls().forEach(x=>x.disabled=true);$('msg').textContent='';$('stat').textContent='Starting...';$('bar').value=0;$('work').hidden=k!=='mp4'&&k!=='gif';
+  try{save(await make(k),`gods-remix-${n}${$('fin').value==='polished'?'-polished':''}.${k}`);$('msg').textContent='Saved. Look in your downloads.'}
   catch(x){$('msg').textContent=x.message==='cancelled'?'Cancelled.':x.message}
   finally{busy=false;$('work').hidden=true;controls().forEach(x=>x.disabled=false)}};
 $('stop').onclick=()=>cancel=true;

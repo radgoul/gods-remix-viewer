@@ -1,0 +1,104 @@
+.     .     .     .     .     .     .     .     .     .     .     .     .
+   .     .     .     .     .     .     .     .     .     .     .     .     .
+.     .     .     .     .     .     .     .     .     .     .     .     .
+   .     .     .     .     .     .     .     .     .     .     .     .     .
+.           .           .           .           .           .           .
+      .           .           .           .           .           .
+.           .           .           .           .           .           .
+      .           .           .           .          +.           .
+                                                ++++++*
+                                              ++++**+++
+                                             ***oooo*+++
+                                             *ooooooo*+
+                                            ooooooooo**
+                                           ooooooo**
+                                          oooo****
+                                          ooooo**
+                                        oooooo
+                                        oooooo
+                                     oooooo
+
+                                   oooo
+;;;;;:                 OooooooooooOooooo
+;;;;;;;              oooooooooooooooO
+iiiii;;;;            **oooooooooooooO           :;;;;;;;:      :
+   =   ===          o***oooooooooooo ==        =====         ====       =  ===
+#====#== ====  ====*****ooooooooooooo================== =====  ======#== ===
+ =##==============*******oooooooooooo*====================#===============  =#
+=================********oooooooooo ==========================================
+==  ==========##=********oooooooo ================##==========  =========####=
+############      *****ooooooo#########             =#############=
+        =#########o***oooooo*          ###############=             =#########
+######=            **oooo##############                =###############=
+===##================ ==================================#================ ====
+ =##################=                  ###################                  =#
+                   ####################                    ###################
+                 =#####################                     ##################
+################                       #######################=
+###############                        ########################
+##############                         #########################=
+
+                     God's Remix #6, a snake of twelve shapes
+
+
+ABOUT GOD'S REMIX
+
+God's Remix is a set of 512 small moving worlds made by Remilia in November 2021. Each one has a checkerboard floor, a grey mountain range, a coloured sky and one or more shapes flying through it. Nobody drew them one by one. A page of code draws each world live, from one long random number.
+
+BORN AT A RAVE
+
+- The first Milady Rave was held on 5 November 2021 in a warehouse in Brooklyn, New York, during NFT.NYC week. The Hellp, BUUM and Crisis Larper played. Police shut it down after about an hour. [1]
+- God's Remix was the gift. Guests got codes for a free piece. [2]
+- Some pieces were left over, so a claim page opened for Milady holders. It asked: "Missed the Milady rave? Couldn't grab a code before the police raid?" [3]
+- The claim page played a song by itself and counted down how many pieces were left. [3]
+- The claim page credits the art to "the Milady Maker developer, ccccaa". [3]
+- When all 512 were claimed, the page was written to say: "All possible tokens have already been claimed." [3]
+
+HOW A PIECE IS MADE
+
+The token's ID is a random number, 64 characters long. Different parts of it choose the shape, its colour, the sky colour, the mountains, the movement and how many shapes there are. The same ID always gives the same world. [4]
+
+THE FIVE MOVEMENTS
+
+- Standstill: one shape spins in the middle. If it is a ball, nothing moves at all.
+- Ring: two, three or five shapes follow each other in one circle.
+- Complex: one shape on a path that slowly tilts and never quite repeats.
+- Nucleus: two or three shapes circle the middle on crossed paths, like an atom.
+- Snake: five, eight or twelve shapes in a tail. This is the rarest one.
+
+HOW RARE IS WHAT
+
+Counted by us, by reading all 512 seeds the way the art does. [4]
+
+- Movement: Standstill 195, Ring 140, Complex 100, Nucleus 57, Snake 20
+- Shape: Tetrahedron 147, Hexahedron (cube) 111, Sphere 97, Dodecahedron 82, Octahedron 50, Icosahedron 25
+- Shape colour: Yellow 200, Teal 111, Pink 88, Red 72, Mint 41
+- Sky colour: Yellow 219, Teal 108, Red 77, Pink 73, Mint 35
+- Only seven pieces are full snakes with twelve shapes: #6, #131, #156, #291, #475, #476 and #490
+- 207 pieces have a mix of shape, colours, movement and number that no other piece has. The mountains are drawn from each seed too.
+
+HIDDEN IN THE CODE
+
+- The balls are not balls. Each one is a flat circle, shaded to look round. [4]
+- Only balls have a shadow. The other shapes have none. [4]
+- The names Snake and Nucleus are written in the code as small notes. Nucleus is also on the collection's trait list. We did not find a saved page that shows Snake there. [4] [5]
+- The old gallery page had a background of 26 four-dimensional cubes, on the same dark blue as this viewer. [6]
+- The mountains changed once. The 2023 update of the code moved them, so a piece can look different from its old picture. [4]
+
+518 OR 512? ON-CHAIN OR NOT?
+
+Remilia's own wiki says 518 pieces, fully on-chain. [2] We read the contract: it counts 512. The random number that decides everything is on-chain. The code that draws it was on Remilia's website, so the art went dark when that page went away. That is why this viewer exists.
+
+FREE TO COPY
+
+The original page is under the Viral Public License: "Copyleft (ɔ) All Rights Reversed". Anyone may copy and change it, as long as the copies stay just as free.
+
+SOURCES
+
+[1] Remilia Wiki, Milady Raves: https://wiki.remilia.org/Milady_Raves
+[2] Remilia Wiki, God's Remix: https://wiki.remilia.org/God%27s_Remix
+[3] Claim page, saved 1 December 2021: https://web.archive.org/web/20211201212825/https://remilia.market/gods_remix/redeem/
+[4] The art code, saved 2021 and 2023: https://web.archive.org/web/20230618073104/https://remilia.market/gods_remix/gen.html
+[5] OpenSea pages saved by the Internet Archive in 2022
+[6] Gallery page, saved 18 June 2023: https://web.archive.org/web/20230618073102/https://remilia.market/gods_remix/
+The wiki is run by Remilia. This page is not made by Remilia.
