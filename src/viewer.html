@@ -65,6 +65,7 @@ footer a{color:inherit}
       <input id="num" inputmode="numeric" autocomplete="off"><button>Show</button></form>
     <p id="msg" role="status"></p>
     <div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="rand">Random</button><button id="pause">Pause</button></div>
+    <div class="row" style="margin-top:8px"><button id="song">Play the song</button></div>
   </section>
   <section>
     <h2 id="title"></h2>
@@ -197,6 +198,21 @@ $('prev').onclick=()=>show((cur+510)%512+1);$('next').onclick=()=>show(cur%512+1
 $('rand').onclick=()=>show(1+Math.floor(Math.random()*512));
 const label=()=>$('pause').textContent=paused?'Play':'Pause';label();
 $('pause').onclick=()=>{paused=!paused;label();live.contentWindow.postMessage({pause:paused},'*')};
+/* The claim page's song. A copy saved next to this page is used first, else the Internet Archive's. Nothing loads before the tap. */
+const SONG=['aurora.mp3','https://web.archive.org/web/20211201212929id_/https://remilia.market/gods_remix/redeem/aurora.mp3'];
+let tune=null;
+const songSays=t=>$('song').textContent=t;
+function fade(a,to,then){clearInterval(a.ramp);const from=a.volume,t0=performance.now();
+  a.ramp=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/250);a.volume=from+(to-from)*k;if(k===1){clearInterval(a.ramp);if(then)then()}},16)}
+function startSong(i=0){
+  const a=tune=new Audio(SONG[i]);a.volume=0;let over=false;songSays('Loading the song...');
+  const fail=()=>{if(over||tune!==a)return;over=true;if(i+1<SONG.length)return startSong(i+1);
+    tune=null;songSays('Play the song');$('msg').textContent='The song did not load. Check your internet and try again.'};
+  a.onerror=fail;a.onplaying=()=>{if(tune===a){songSays('Stop the song');fade(a,.6)}};a.onwaiting=()=>{if(tune===a)songSays('Loading the song...')};
+  a.onended=()=>{if(tune===a){tune=null;songSays('Play the song')}};
+  a.play().catch(fail)}
+$('song').onclick=()=>{if(!tune){$('msg').textContent='';return startSong()}
+  const a=tune;songSays('Play the song');fade(a,0,()=>{a.pause();a.removeAttribute('src')});tune=null};
 $('fin').onchange=$('ed').onchange=$('shape').onchange=()=>mount();
 addEventListener('hashchange',()=>{const n=parse(location.hash);if(n&&n!==cur)show(n,false)});
 

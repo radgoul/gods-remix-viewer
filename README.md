@@ -52,6 +52,8 @@ The story, the rarity counts and what is hidden in the code: [ABOUT.txt](ABOUT.t
 
 Download `index.html` and open it in a browser. That one file is everything, and it works without internet. No wallet, no sign-in.
 
+Only **Play the song** needs internet: it plays the claim page's 2021 song from the Internet Archive, and only after you press it. To have it offline too, save [aurora.mp3](https://web.archive.org/web/20211201212929id_/https://remilia.market/gods_remix/redeem/aurora.mp3) next to `index.html`. The file names no artist, so it is not copied into this repository. If you know who made it, please open an issue.
+
 | Button | What you get |
 |---|---|
 | Picture | PNG of the moment you see |

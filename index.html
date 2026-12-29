@@ -78,6 +78,7 @@ footer a{color:inherit}
       <input id="num" inputmode="numeric" autocomplete="off"><button>Show</button></form>
     <p id="msg" role="status"></p>
     <div class="row"><button id="prev">Previous</button><button id="next">Next</button><button id="rand">Random</button><button id="pause">Pause</button></div>
+    <div class="row" style="margin-top:8px"><button id="song">Play the song</button></div>
   </section>
   <section>
     <h2 id="title"></h2>
@@ -152,7 +153,7 @@ iiiii;;;;            **oooooooooooooO           :;;;;;;;:      :
 <h2>ABOUT GOD'S REMIX</h2>
 <p>God's Remix is a set of 512 small moving worlds made by Remilia in November 2021. Each one has a checkerboard floor, a grey mountain range, a coloured sky and one or more shapes flying through it. Nobody drew them one by one. A page of code draws each world live, from one long random number.</p>
 <h3>BORN AT A RAVE</h3>
-<ul><li>The first Milady Rave was held on 5 November 2021 in a warehouse in Brooklyn, New York, during NFT.NYC week. The Hellp, BUUM and Crisis Larper played. Police shut it down after about an hour. [1]</li><li>God's Remix was the gift. Guests got codes for a free piece. [2]</li><li>Some pieces were left over, so a claim page opened for Milady holders. It asked: "Missed the Milady rave? Couldn't grab a code before the police raid?" [3]</li><li>The claim page played a song by itself and counted down how many pieces were left. [3]</li><li>The claim page credits the art to "the Milady Maker developer, ccccaa". [3]</li><li>When all 512 were claimed, the page was written to say: "All possible tokens have already been claimed." [3]</li></ul>
+<ul><li>The first Milady Rave was held on 5 November 2021 in a warehouse in Brooklyn, New York, during NFT.NYC week. The Hellp, BUUM and Crisis Larper played. Police shut it down after about an hour. [1]</li><li>God's Remix was the gift. Guests got codes for a free piece. [2]</li><li>Some pieces were left over, so a claim page opened for Milady holders. It asked: "Missed the Milady rave? Couldn't grab a code before the police raid?" [3]</li><li>The claim page played a song by itself and counted down how many pieces were left. The song is back here, under Play the song. Its file is called "aurora" and names no artist, so we do not know who made it. [3]</li><li>The claim page credits the art to "the Milady Maker developer, ccccaa". [3]</li><li>When all 512 were claimed, the page was written to say: "All possible tokens have already been claimed." [3]</li></ul>
 <h3>HOW A PIECE IS MADE</h3>
 <p>The token's ID is a random number, 64 characters long. Different parts of it choose the shape, its colour, the sky colour, the mountains, the movement and how many shapes there are. The same ID always gives the same world. [4]</p>
 <h3>THE FIVE MOVEMENTS</h3>
@@ -267,6 +268,21 @@ $('prev').onclick=()=>show((cur+510)%512+1);$('next').onclick=()=>show(cur%512+1
 $('rand').onclick=()=>show(1+Math.floor(Math.random()*512));
 const label=()=>$('pause').textContent=paused?'Play':'Pause';label();
 $('pause').onclick=()=>{paused=!paused;label();live.contentWindow.postMessage({pause:paused},'*')};
+/* The claim page's song. A copy saved next to this page is used first, else the Internet Archive's. Nothing loads before the tap. */
+const SONG=['aurora.mp3','https://web.archive.org/web/20211201212929id_/https://remilia.market/gods_remix/redeem/aurora.mp3'];
+let tune=null;
+const songSays=t=>$('song').textContent=t;
+function fade(a,to,then){clearInterval(a.ramp);const from=a.volume,t0=performance.now();
+  a.ramp=setInterval(()=>{const k=Math.min(1,(performance.now()-t0)/250);a.volume=from+(to-from)*k;if(k===1){clearInterval(a.ramp);if(then)then()}},16)}
+function startSong(i=0){
+  const a=tune=new Audio(SONG[i]);a.volume=0;let over=false;songSays('Loading the song...');
+  const fail=()=>{if(over||tune!==a)return;over=true;if(i+1<SONG.length)return startSong(i+1);
+    tune=null;songSays('Play the song');$('msg').textContent='The song did not load. Check your internet and try again.'};
+  a.onerror=fail;a.onplaying=()=>{if(tune===a){songSays('Stop the song');fade(a,.6)}};a.onwaiting=()=>{if(tune===a)songSays('Loading the song...')};
+  a.onended=()=>{if(tune===a){tune=null;songSays('Play the song')}};
+  a.play().catch(fail)}
+$('song').onclick=()=>{if(!tune){$('msg').textContent='';return startSong()}
+  const a=tune;songSays('Play the song');fade(a,0,()=>{a.pause();a.removeAttribute('src')});tune=null};
 $('fin').onchange=$('ed').onchange=$('shape').onchange=()=>mount();
 addEventListener('hashchange',()=>{const n=parse(location.hash);if(n&&n!==cur)show(n,false)});
 
